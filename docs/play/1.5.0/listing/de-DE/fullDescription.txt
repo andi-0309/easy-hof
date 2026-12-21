@@ -1,0 +1,20 @@
+Nimm dir eine Minute für deinen Vorsatz, folge dem Atemkreis oder starte einen Timer für die kalte Dusche. Auf „Heute“ findest du alles für deine tägliche Routine an einem Ort. Easy Hof orientiert sich an den drei Säulen der Wim-Hof-Methode und ist eine unabhängige App.
+
+Atmen in deinem Tempo
+Starte mit drei Runden à 30 Atemzügen oder passe Runden, Atemzüge und Tempo an. Der Atemkreis zeigt dir, wann du ein- und ausatmest. Wähle Atemgeräusche, gesprochene Zählung oder nur Hinweise beim Phasenwechsel. In der Atempause kannst du die Zeitanzeige ausblenden und selbst entscheiden, wann du weiteratmest.
+
+Dusche und Eisbad
+Stelle bei Bedarf eine Zielzeit und einen Vorlauf ein. Halte die Wassertemperatur fest oder trage eine Einheit später nach. Auf einer kompatiblen Wear-OS-Uhr kannst du den Kältetimer direkt am Handgelenk bedienen. Eine Wassersperre schützt vor versehentlichen Eingaben. Wenn du es erlaubst, zeigt die Uhr während des Trainings auch deinen Puls.
+
+Eine Minute für dich
+Wähle einen Vorsatz und nimm dir eine ruhige Minute mit kurzen Impulsen. Eine optionale Erinnerung hilft dir, zur gewünschten Zeit an deine Routine zu denken.
+
+Dein Verlauf
+Im Kalender oder in der Liste siehst du deine Einheiten. Filtere nach Trainingsart, öffne die Details eines Tages oder sichere deine Daten als JSON-Datei. Deine Trainingsdaten bleiben auf deinen Geräten. Auf Wunsch schreibt Easy Hof Trainingszeiten und verfügbare Pulswerte in Health Connect. Die App liest dort keine Daten anderer Apps.
+
+Auf Deutsch und Englisch, mit hellem und dunklem Design. Die Übungen funktionieren offline und ohne Easy-Hof-Konto. Die Uhr ist optional.
+
+Sicherheit
+Übe das Atmen nur an einem sicheren, trockenen Ort im Sitzen oder Liegen. Niemals im oder am Wasser, unter der Dusche oder beim Fahren. Atme beim Kältetraining normal weiter und halte die Luft nicht an. Erzwinge keine Zeiten.
+
+Easy Hof ist kein Medizinprodukt und dient weder der Diagnose noch der Behandlung, Heilung oder Vorbeugung von Krankheiten. Hole bei gesundheitlichen Fragen oder vor medizinischen Entscheidungen ärztlichen Rat ein.

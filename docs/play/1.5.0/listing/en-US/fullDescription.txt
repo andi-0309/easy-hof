@@ -1,0 +1,20 @@
+Take a minute to set an intention, follow the breathing circle or start a cold shower timer. Today brings your daily routine together on one screen. Easy Hof is an independent app inspired by the three pillars of the Wim Hof Method.
+
+Breathe at your own pace
+Start with three rounds of 30 breaths or adjust the rounds, breath count and pace. Follow the circle as you breathe in and out. Choose breath sounds, spoken counts or just cues when the phase changes. Hide the timer during a breath hold and decide when to breathe again.
+
+Cold showers and ice baths
+Set an optional time goal and countdown. Record water temperature or add a session later. On a compatible Wear OS watch you can control the cold timer from your wrist. Water lock helps prevent accidental taps. With your permission, your watch can also display your heart rate during a session.
+
+A minute for yourself
+Pick an intention and spend a quiet minute with gentle prompts. Set an optional daily reminder for a time that suits you.
+
+Your history
+Explore sessions in a calendar or list. Filter by activity, tap a day for details or save a JSON backup. Your training data stays on your devices. If you choose, Easy Hof can write session times and available heart rate readings to Health Connect. It does not read other apps’ data from Health Connect.
+
+Available in English and German with light and dark themes. The exercises work offline without an Easy Hof account. A watch is optional.
+
+Safety
+Only practice breathing while seated or lying down in a safe, dry place. Never practice in or near water, in the shower or while driving. Breathe normally during cold exposure and never hold your breath. Do not force yourself to reach a time goal.
+
+Easy Hof is not a medical device and does not diagnose, treat, cure or prevent any medical condition. Consult a healthcare professional for medical advice or before making medical decisions.

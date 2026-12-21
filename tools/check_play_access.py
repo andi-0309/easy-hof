@@ -18,11 +18,14 @@ class Publisher:
         self.token = token
 
     def request(self, method, path, body=None):
+        image = isinstance(body, bytes)
+        endpoint = API.replace('.com/', '.com/upload/') if image else API
+        data = body if image or body is None else json.dumps(body).encode()
         request = urllib.request.Request(
-            API + '/applications/' + PACKAGE + '/edits' + path,
-            data=json.dumps(body).encode() if body is not None else None,
+            endpoint + '/applications/' + PACKAGE + '/edits' + path,
+            data=data,
             headers={'Authorization': 'Bearer ' + self.token,
-                     'Content-Type': 'application/json'},
+                     'Content-Type': 'image/png' if image else 'application/json'},
             method=method,
         )
         try:
