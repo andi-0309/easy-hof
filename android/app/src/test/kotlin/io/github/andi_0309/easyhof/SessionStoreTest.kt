@@ -31,6 +31,28 @@ class SessionStoreTest {
         assertTrue(SessionStore.merge(context, record(11)))
         assertEquals(1, SessionStore.all(context).size)
     }
+    @Test fun timerRefreshOnlyResendsHistoryAfterAChange() {
+        val first = SessionStore.snapshot(context)
+        val initial = first.getLong("revision")
+        assertEquals(0, first.getJSONArray("sessions").length())
+        assertFalse(SessionStore.snapshot(context, initial).has("sessions"))
+        assertTrue(SessionStore.merge(context, record(10)))
+        val updated = SessionStore.snapshot(context, initial)
+        assertEquals(1, updated.getJSONArray("sessions").length())
+        val revision = updated.getLong("revision")
+        assertFalse(SessionStore.merge(context, record(9)))
+        assertFalse(SessionStore.snapshot(context, revision).has("sessions"))
+        SessionStore.delete(context, "same-id")
+        assertEquals(0, SessionStore.snapshot(context, revision).getJSONArray("sessions").length())
+    }
+    @Test fun focusAndThemeStayOnPhone() {
+        val settings = JSONObject().put("language", "de").put("voice", true).put("haptics", false)
+            .put("rounds", 3).put("pace", 6).put("breaths", 30)
+            .put("focusDay", "2026-12-21").put("intention", "presence").put("appearance", "light")
+        val result = SessionSync.companionSettings(settings)
+        assertEquals(setOf("language","voice","haptics","rounds","pace","breaths"), result.keys().asSequence().toSet())
+        assertFalse(result.getBoolean("haptics"))
+    }
     @Test fun deletedSessionCannotBeResurrectedByOfflineCopyOrClockSkew() {
         SessionStore.merge(context, record(10))
         SessionStore.merge(context, JSONObject().put("id", "same-id").put("updatedAt", 11).put("deleted", true))
@@ -43,6 +65,24 @@ class SessionStoreTest {
         assertFalse(SessionStore.merge(context, record(1).put("temperature", "invalid")))
         assertFalse(SessionStore.merge(context, record(1).put("startedAt", "invalid")))
         assertEquals(0, SessionStore.all(context).size)
+    }
+    @Test @Config(shadows = [ColdServiceTest.FailedWrite::class])
+    fun failedDeletionRetainsTheSessionAndPulseUntilTheTombstoneIsDurable() {
+        assertTrue(SessionStore.merge(context, record(10)))
+        val pulse = JSONObject().put("id", "same-id").put("kind", "bath")
+            .put("durationMs", 10000).put("sentAt", System.currentTimeMillis())
+            .put("hrCount", 0).put("hrSum", 0).put("ended", true)
+        BreathingPulse.receivePulse(context, pulse)
+        assertNotNull(BreathingPulse.forId(context, "same-id"))
+        val revision = SessionStore.snapshot(context).getLong("revision")
+        ColdServiceTest.FailedWrite.failNext = true
+        assertThrows(IllegalStateException::class.java) { SessionStore.delete(context, "same-id") }
+        assertEquals(revision, SessionStore.snapshot(context).getLong("revision"))
+        assertFalse(SessionStore.all(context).single().optBoolean("deleted"))
+        assertNotNull(BreathingPulse.forId(context, "same-id"))
+        SessionStore.delete(context, "same-id")
+        assertTrue(SessionStore.all(context).single().getBoolean("deleted"))
+        assertNull(BreathingPulse.forId(context, "same-id"))
     }
     @Test fun malformedAndMismatchedDataItemsAreIgnored() {
         SessionSync.importItem(context, "/easyhof/sessions/wrong-id", record(1).toString())

@@ -55,7 +55,7 @@ void main() {
             RepaintBoundary(key: boundary, child: const EasyHof()),
           );
           await tester.pumpAndSettle();
-          for (final tab in ['Atmen', 'Kälte', 'Verlauf']) {
+          for (final tab in ['Heute', 'Atmen', 'Kälte', 'Verlauf']) {
             await tester.tap(find.text(tab).last);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);

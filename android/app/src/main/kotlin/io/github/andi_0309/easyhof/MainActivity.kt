@@ -33,6 +33,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() { super.onResume(); visible = this; maybeStartPulse() }
     override fun onPause() { if (visible === this) visible = null; super.onPause() }
     private var rotaryChannel: MethodChannel? = null
+    private val watchHasRotary by lazy { RotaryInput.available(this) }
     private val cueAudio = CueAudioPlayer()
     private val cachedClips = mutableMapOf<String, File>()
     private var documentResult: MethodChannel.Result? = null
@@ -63,18 +64,31 @@ class MainActivity : FlutterActivity() {
                     "connectHealthConnect" -> HealthArchive.connect(this, result)
                     "syncHealthConnect" -> { HealthArchive.changed(this); result.success(null) }
                     "disconnectHealthConnect" -> { HealthArchive.disconnect(this); result.success(null) }
-                    "snapshot" -> result.success(SessionStore.snapshot(this).toString())
+                    "snapshot" -> {
+                        val state = SessionStore.snapshot(this, call.argument<Number>("revision")?.toLong())
+                        if (BreathingPulse.watch(this)) state.put("hasRotary", watchHasRotary)
+                        result.success(state.toString())
+                    }
                     "settings" -> { val value = SessionStore.setting(this, call.argument<String>("json")); if (call.argument<String>("json") != null) SessionSync.publishSettings(this); result.success(value) }
                     "saveSession" -> { SessionStore.newSession(this, JSONObject(call.argument<String>("json")!!)); result.success(null) }
                     "deleteSession" -> { SessionStore.delete(this, call.argument<String>("id")!!); result.success(null) }
                     "sync" -> { SessionSync.sync(this); result.success(null) }
+                    "getReminder" -> result.success(DailyReminder.get(this))
+                    "setReminder" -> result.success(DailyReminder.set(this, requireNotNull(call.argument<Int>("minutes"))))
                     "keepScreen" -> {
-                        if (call.argument<Boolean>("enabled") == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        val enabled = call.argument<Boolean>("enabled") == true
+                        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        DailyReminder.guidance(this, enabled)
                         result.success(null)
                     }
                     "playCue" -> {
-                        playCue(call.argument<String>("cue") ?: "", call.argument<String>("language") ?: "en", call.argument<Int>("seconds") ?: 3)
+                        playCue(
+                            call.argument<String>("cue") ?: "",
+                            call.argument<String>("language") ?: "en",
+                            call.argument<Int>("seconds") ?: 3,
+                            call.argument<Boolean>("spoken") == true
+                        )
                         result.success(null)
                     }
                     "stopSpeech" -> { stopAudio(); result.success(null) }
@@ -99,22 +113,28 @@ class MainActivity : FlutterActivity() {
                         else { permissionResult = result; requestPermissions(arrayOf(permission), 71) }
                     }
                     "startCold" -> {
-                        if (ColdService.instance != null || BreathingPulseService.instance != null) { result.error("active", "A session is already active", null); return@setMethodCallHandler }
                         val intent = Intent(this, ColdService::class.java)
                             .putExtra("kind", call.argument<String>("kind"))
                             .putExtra("goalSeconds", call.argument<Int>("goalSeconds") ?: 0)
                             .putExtra("heartRate", call.argument<Boolean>("heartRate") ?: false)
                             .putExtra("language", call.argument<String>("language") ?: "en")
                         call.argument<Double>("temperature")?.let { intent.putExtra("temperature", it) }
-                        startForegroundService(intent)
-                        result.success(null)
+                        ColdService.requestStart(this, intent) { error ->
+                            if (error == null) result.success(null)
+                            else result.error(error, "Cold training could not start", null)
+                        }
                     }
                     "stopCold" -> {
+                        val expected = call.argument<String>("id")
                         val local = ColdService.instance
-                        val remote = BreathingPulse.remoteCold(this)
-                        if (local != null) { local.finish(false); result.success(null) }
-                        else if (remote != null) LiveLink.stopRemote(this, remote.getString("id"), result)
-                        else result.success(null)
+                        val id = local?.sessionId ?: BreathingPulse.remoteCold(this)?.getString("id")
+                        when {
+                            id == null || (expected != null && id != expected) ->
+                                result.error("coldChanged", "Training session changed", null)
+                            local == null -> LiveLink.stopRemote(this, id, result)
+                            local.finish(false) -> result.success(null)
+                            else -> result.error("coldStorage", "Could not save cold training", null)
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -123,11 +143,12 @@ class MainActivity : FlutterActivity() {
         SessionSync.sync(this)
         HealthArchive.changed(this)
     }
-    private fun playCue(cue: String, language: String, seconds: Int) {
+    private fun playCue(cue: String, language: String, seconds: Int, spoken: Boolean) {
         require(language in setOf("de", "en")) { "Unknown audio language" }
         require(cue in setOf("welcome", "countdown", "inhale", "exhale", "retention", "recovery", "rest", "done", "final_exhale")) { "Unknown audio cue" }
         require(seconds in 2..4) { "Invalid breath duration" }
-        val key = if (cue == "inhale" || cue == "exhale") "breath/$cue-$seconds" else "$language/$cue"
+        val breathSound = !spoken && (cue == "inhale" || cue == "exhale")
+        val key = if (breathSound) "breath/$cue-$seconds" else "$language/$cue"
         val file = cachedClips.getOrPut(key) {
             val extension = if (cue == "final_exhale") "b64" else "mp3"
             val path = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset("assets/audio/$key.$extension")
@@ -138,7 +159,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-        cueAudio.play(file, spoken = cue != "inhale" && cue != "exhale")
+        cueAudio.play(file, spoken = !breathSound)
     }
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         val delta = RotaryInput.delta(event, ViewConfiguration.get(this).scaledVerticalScrollFactor, resources.displayMetrics.density)

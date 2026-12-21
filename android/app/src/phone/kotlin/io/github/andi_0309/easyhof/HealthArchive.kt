@@ -48,6 +48,18 @@ object HealthArchive {
         val context = c.applicationContext
         scope.launch { mutex.withLock { sync(context) } }
     }
+    // A tombstone always wins in SessionStore, even if an offline copy was
+    // deleted before the last pulse update. An insert receipt cannot prove a
+    // deletion. The colon is outside the allowed session ID alphabet.
+    internal fun receiptKey(record: JSONObject): String {
+        val id = record.getString("id")
+        return when {
+            record.optBoolean("deleted") -> "deleted:$id"
+            id in setOf("enabled", "state", "lastSync") -> "session:$id"
+            else -> id // Keep existing successful insert receipts.
+        }
+    }
+
     private suspend fun sync(c: Context) {
         if (!prefs(c).getBoolean("enabled", false)) return
         try {
@@ -62,7 +74,8 @@ object HealthArchive {
                 if (!prefs(c).getBoolean("enabled", false)) return
                 val id = record.getString("id")
                 val version = record.getLong("updatedAt")
-                if (prefs(c).getLong(id, -1) >= version) continue
+                val receipt = receiptKey(record)
+                if (prefs(c).getLong(receipt, -1) >= version) continue
                 if (record.optBoolean("deleted")) {
                     client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf(ArchiveRecords.exerciseId(id)))
                     client.deleteRecords(HeartRateRecord::class, emptyList(), listOf(ArchiveRecords.pulseId(id)))
@@ -70,7 +83,7 @@ object HealthArchive {
                     val records = ArchiveRecords.from(record)
                     if (records.isNotEmpty()) client.insertRecords(records)
                 }
-                prefs(c).edit().putLong(id, version).apply()
+                prefs(c).edit().putLong(receipt, version).apply()
             }
             prefs(c).edit().putString("state", "synced").putString("lastSync", java.time.Instant.now().toString()).apply()
         } catch (_: SecurityException) { prefs(c).edit().putString("state", "permission").apply() }

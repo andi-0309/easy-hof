@@ -41,6 +41,17 @@ class ArchiveRecordsTest {
         assertTrue(ArchiveRecords.from(cold().put("kind", "breathing")).isEmpty())
         assertTrue(ArchiveRecords.from(cold().put("deleted", true)).isEmpty())
     }
+    @Test fun olderDeletionIsNotSkippedWhenANewerSessionWasArchived() {
+        val record = cold().put("updatedAt", 120)
+        val deleted = cold().put("updatedAt", 110).put("deleted", true)
+        val receipts = mutableMapOf(HealthArchive.receiptKey(record) to 120L)
+        assertEquals(120L, receipts["archive-test"])
+        val key = HealthArchive.receiptKey(deleted)
+        assertTrue((receipts[key] ?: -1L) < deleted.getLong("updatedAt"))
+        receipts[key] = 110L
+        assertEquals(110L, receipts[HealthArchive.receiptKey(deleted)])
+        assertNotEquals("state", HealthArchive.receiptKey(cold().put("id", "state")))
+    }
     @Test fun invalidOrOutOfSessionSamplesAreExcluded() {
         val record = cold().put("hrSamples", JSONArray()
             .put(JSONArray().put(5000).put(80))

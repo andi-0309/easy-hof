@@ -29,10 +29,14 @@ object SessionSync {
         if (json.isBlank()) return
         try {
             val request = PutDataMapRequest.create(SETTINGS)
-            request.dataMap.putString("record", json)
+            // Only training preferences are shared. The daily intention and theme stay local.
+            request.dataMap.putString("record", companionSettings(JSONObject(json)).toString())
             Wearable.getDataClient(context).putDataItem(request.asPutDataRequest().setUrgent())
         } catch (_: Exception) { }
     }
+    internal fun companionSettings(settings: JSONObject): JSONObject = JSONObject(
+        settings, arrayOf("language", "voice", "haptics", "rounds", "breaths", "pace")
+    )
     fun importItem(context: Context, path: String?, json: String?) {
         if (path == SETTINGS) {
             if (BreathingPulse.watch(context) && json != null && json.length < 2000) {

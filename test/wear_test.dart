@@ -98,14 +98,17 @@ void main() {
     await tester.tap(find.text('Dusche'));
     await tester.pumpAndSettle();
     expect(find.text('Zielzeit'), findsOneWidget);
-    expect(find.text('3:00'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
     await tester.tap(find.text('+'));
     await tester.pumpAndSettle();
-    expect(find.text('3:30'), findsOneWidget);
+    expect(find.text('1:00'), findsOneWidget);
     await screenshot(tester, key, 'wear-time');
     await tester.tap(find.text('Weiter'));
     await tester.pumpAndSettle();
     expect(find.text('Temperatur'), findsOneWidget);
+    expect(find.text('Ohne'), findsOneWidget);
+    await tester.tap(find.text('Temperatur'));
+    await tester.pumpAndSettle();
     expect(find.text('5 °C'), findsOneWidget);
     await tester.tap(find.text('+'));
     await tester.pumpAndSettle();
@@ -115,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
     final start = calls.singleWhere((c) => c.method == 'startCold');
     expect((start.arguments as Map)['kind'], 'shower');
-    expect((start.arguments as Map)['goalSeconds'], 210);
+    expect((start.arguments as Map)['goalSeconds'], 60);
     expect((start.arguments as Map)['temperature'], 6.0);
     await rotate(tester, 240);
     await tester.tap(find.text('Beenden'));

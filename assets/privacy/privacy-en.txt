@@ -1,5 +1,5 @@
 Privacy policy – Easy Hof
-Last updated: 2026-11-12
+Last updated: 2026-12-21
 Online: https://github.com/andi-0309/easy-hof/blob/main/PRIVACY.md
 
 1. Scope and contact
@@ -11,7 +11,11 @@ GitHub issues are public and require a GitHub account. Health information is not
 
 2. Training data on your devices
 
-Easy Hof processes the breathing and cold sessions you start, as well as showers and ice baths you add manually. Manual entries do not contain heart-rate readings. This includes session type, start time, duration, optional target time and manually entered water temperature. Breathing sessions also store rounds, breaths, pace and breath-hold durations. Technical session identifiers, update timestamps and phone/watch origin support synchronization. Language, audio, haptics and exercise parameters are saved as settings and transferred from your phone to your paired watch.
+Easy Hof processes the breathing and cold sessions you start, as well as showers and ice baths you add manually. Manual entries do not contain heart-rate readings. This includes session type, start time, duration, optional target time and manually entered water temperature. Breathing sessions also store rounds, breaths, pace and breath-hold durations. Technical session identifiers, update timestamps and phone/watch origin support synchronization. Language, the audio on/off switch, haptics and exercise parameters are saved as settings and transferred from your phone to your paired watch.
+
+The appearance setting, the choice of rhythm audio, the last confirmed focus intention and its date stay on your phone. Easy Hof shows the intention only on the chosen day. A new selection replaces the previous one. The focus minute does not create a training record. These settings are excluded from JSON backups, watch sync and Health Connect.
+
+Daily reminders are off by default. If enabled, your phone stores the chosen local time and the next scheduled reminder. With your permission, Android can display a local notification without any training values. Easy Hof can use RECEIVE_BOOT_COMPLETED to reschedule it after a reboot. Turning off reminders removes the stored times.
 
 There is no Easy Hof user account. Training functions, bundled audio and fonts work offline. The developer does not operate a server that receives your training or heart-rate data.
 

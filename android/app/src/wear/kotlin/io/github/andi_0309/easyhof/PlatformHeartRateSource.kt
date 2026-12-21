@@ -6,6 +6,22 @@ import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.data.*
 import com.google.common.util.concurrent.ListenableFuture
 
+// ExerciseInfo exposes an Int. In Health Services 1.1.0 its companion
+// constants are library-restricted. Keep the mapping at the API boundary.
+// https://developer.android.com/reference/kotlin/androidx/health/services/client/data/ExerciseInfo
+internal enum class ExerciseOwner {
+    OTHER, EASY_HOF, NONE, UNKNOWN;
+
+    companion object {
+        fun fromStatus(value: Int): ExerciseOwner = when (value) {
+            1 -> OTHER
+            2 -> EASY_HOF
+            3 -> NONE
+            else -> UNKNOWN
+        }
+    }
+}
+
 /** Health Services owns sensor configuration; we never supersede another app's workout. */
 class PlatformHeartRateSource(
     context: Context,
@@ -59,10 +75,14 @@ class PlatformHeartRateSource(
         status("waiting")
         try {
             after(client.getCurrentExerciseInfoAsync()) { info ->
-                if (info.exerciseTrackedStatus == ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS) {
-                    status("busy"); return@after
+                // Start a workout only if Health Services explicitly reports
+                // that the slot is free. Never displace an unknown owner.
+                resuming = when (ExerciseOwner.fromStatus(info.exerciseTrackedStatus)) {
+                    ExerciseOwner.OTHER -> { status("busy"); return@after }
+                    ExerciseOwner.UNKNOWN -> { status("unavailable"); return@after }
+                    ExerciseOwner.EASY_HOF -> true
+                    ExerciseOwner.NONE -> false
                 }
-                resuming = info.exerciseTrackedStatus == ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS
                 owned = resuming
                 after(client.getCapabilitiesAsync()) { capabilities ->
                     val type = ExerciseType.WORKOUT

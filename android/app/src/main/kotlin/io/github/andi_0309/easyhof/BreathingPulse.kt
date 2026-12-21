@@ -18,9 +18,16 @@ object BreathingPulse {
         r.optLong("elapsedMs", -1) in 0..7200000 && r.optLong("sentAt") > 0 && r.optString("startedAt").isNotBlank() &&
         r.optString("kind", "breathing") in listOf("breathing", "shower", "bath")
     fun request(c: Context): JSONObject? = prefs(c).getString("request", null)?.let { JSONObject(it) }
-    fun receiveRequest(c: Context, r: JSONObject) {
+    fun phoneTrainingActive(c: Context): Boolean {
+        if (!watch(c)) return false
+        val request = request(c) ?: return false
+        return !request.optBoolean("ended") && System.currentTimeMillis() - request.optLong("sentAt") in 0..30000
+    }
+    @Synchronized fun receiveRequest(c: Context, r: JSONObject) {
         if (!watch(c) || !validRequest(r)) return
         val old = request(c)
+        // A delayed DataItem from the previous session must not displace live messages.
+        if (old != null && old.optLong("sentAt") > r.optLong("sentAt") && phoneTrainingActive(c)) return
         if (old?.optString("id") == r.optString("id") && (old.optLong("sentAt") > r.optLong("sentAt") || old.toString() == r.toString())) return
         if (old?.optString("id") == r.optString("id") && old.optBoolean("ended") && !r.optBoolean("ended")) return
         prefs(c).edit().putString("request", r.toString()).apply()
@@ -59,13 +66,20 @@ object BreathingPulse {
         if (watch(c) || !validPulse(r)) return
         val key = r.getString("id")
         if (SessionStore.all(c).any { it.optString("id") == key && it.optBoolean("deleted") }) return
+        // A reconnect may deliver archived packets after the current exercise.
+        // Keep them for their own ID, without hiding a newer live cold timer.
+        val latestKey = prefs(c).getString("latest", null)
+        val latest = if (latestKey != null && latestKey != key) forId(c, latestKey) else null
+        val newest = latest == null || latest.optLong("sentAt") <= r.optLong("sentAt") ||
+            System.currentTimeMillis() - latest.optLong("sentAt") !in 0..30000
         if (r.optBoolean("liveOnly")) {
             val previous = prefs(c).getString("live-$key", null)?.let { JSONObject(it) }
             if (previous != null && previous.optLong("sentAt") > r.optLong("sentAt")) return
             val edit = prefs(c).edit()
             val others = prefs(c).all.keys.filter { it.startsWith("live-") && it != "live-$key" }
             if (others.size >= 20) others.take(others.size - 19).forEach { edit.remove(it) }
-            edit.putString("live-$key", r.toString()).putString("latest", key).apply()
+            if (newest) edit.putString("latest", key)
+            edit.putString("live-$key", r.toString()).apply()
             return
         }
         val old = prefs(c).getString(key, null)?.let { JSONObject(it) }
@@ -74,7 +88,8 @@ object BreathingPulse {
         val edit = prefs(c).edit()
         val stale = prefs(c).all.keys.filter { it !in listOf("request", "latest", "ignored") && !it.startsWith("live-") && it != key }
         if (stale.size > 19) stale.sortedBy { prefs(c).getString(it, "") }.take(stale.size - 19).forEach { edit.remove(it) }
-        edit.putString(key, r.toString()).putString("latest", key).apply()
+        if (newest) edit.putString("latest", key)
+        edit.putString(key, r.toString()).apply()
         val record = SessionStore.all(c).firstOrNull { it.optString("id") == key } ?: return
         if (record.optBoolean("deleted")) return
         val before = record.toString()
@@ -112,8 +127,11 @@ object BreathingPulse {
     fun remoteCold(c: Context): JSONObject? {
         if (watch(c)) return null
         val r = latest(c) ?: return null
-        if (r.optString("kind") !in listOf("shower", "bath") || r.optBoolean("ended") || System.currentTimeMillis() - r.optLong("sentAt") >= 30000) return null
-        if (SessionStore.all(c).any { it.optString("id") == r.optString("id") }) return null
+        if (r.optString("kind") !in listOf("shower", "bath") || r.optBoolean("ended") || System.currentTimeMillis() - r.optLong("sentAt") !in 0 until 30000L) return null
+        // A watch acting only as the pulse sensor echoes our own phone timer ID.
+        val id = r.optString("id")
+        if (ColdService.instance?.sessionId == id || SessionStore.active(c)?.optString("id") == id) return null
+        if (SessionStore.all(c).any { it.optString("id") == id }) return null
         return JSONObject(r.toString()).put("remote", true)
     }
     fun attachLive(c: Context, record: JSONObject) {

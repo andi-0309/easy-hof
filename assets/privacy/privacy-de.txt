@@ -1,5 +1,5 @@
 Datenschutzerklärung – Easy Hof
-Stand: 2026-11-12
+Stand: 2026-12-21
 Online: https://github.com/andi-0309/easy-hof/blob/main/PRIVACY.md
 
 1. Geltungsbereich und Kontakt
@@ -11,7 +11,11 @@ GitHub-Anfragen sind öffentlich und benötigen ein GitHub-Konto. Für eine Anfr
 
 2. Trainingsdaten auf deinen Geräten
 
-Easy Hof verarbeitet die von dir gestarteten Atem- und Kältesitzungen sowie manuell nachgetragene Duschen und Eisbäder. Manuelle Einträge enthalten keine Pulsmessungen. Dazu gehören Art, Startzeit, Dauer, optionale Zielzeit und manuell eingegebene Wassertemperatur. Bei Atemübungen werden außerdem Runden, Atemzüge, Tempo und Atemhaltezeiten gespeichert. Technische Sitzungskennungen, Änderungszeitpunkte und die Herkunft Smartphone/Uhr dienen dem Abgleich der Einträge. Sprache, Audio, Vibration und Übungsparameter werden als Einstellungen gespeichert und vom Telefon an die gekoppelte Uhr übertragen.
+Easy Hof verarbeitet die von dir gestarteten Atem- und Kältesitzungen sowie manuell nachgetragene Duschen und Eisbäder. Manuelle Einträge enthalten keine Pulsmessungen. Dazu gehören Art, Startzeit, Dauer, optionale Zielzeit und manuell eingegebene Wassertemperatur. Bei Atemübungen werden außerdem Runden, Atemzüge, Tempo und Atemhaltezeiten gespeichert. Technische Sitzungskennungen, Änderungszeitpunkte und die Herkunft Smartphone/Uhr dienen dem Abgleich der Einträge. Sprache, Ton ein oder aus, Vibration und Übungsparameter werden als Einstellungen gespeichert und vom Telefon an die gekoppelte Uhr übertragen.
+
+Das Erscheinungsbild, die Art der akustischen Atembegleitung sowie der zuletzt bestätigte Vorsatz und sein Datum bleiben auf dem Telefon. Easy Hof zeigt den Vorsatz nur für den gewählten Tag an. Eine neue Auswahl ersetzt die vorherige. Die Fokusminute erzeugt keinen Trainingseintrag. Diese Einstellungen gelangen weder in die JSON-Sicherung noch auf die Uhr oder in Health Connect.
+
+Die tägliche Erinnerung ist standardmäßig aus. Wenn du sie aktivierst, speichert das Telefon die gewählte Ortszeit und den nächsten Termin. Android kann die lokale Benachrichtigung mit deiner Freigabe anzeigen. Sie enthält keine Trainingswerte. Nach einem Neustart kann Easy Hof über RECEIVE_BOOT_COMPLETED die Erinnerung neu planen. Beim Ausschalten der Erinnerung löscht die App die gespeicherten Zeiten.
 
 Es gibt kein Easy-Hof-Benutzerkonto. Die Trainingsfunktionen und eingebundenen Audiodateien und Schriften funktionieren offline. Der Entwickler betreibt keinen Server, der deine Trainings- oder Herzfrequenzdaten empfängt.
 

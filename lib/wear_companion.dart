@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'breathing.dart';
+import 'fjord_scene.dart' show EasyHofMark;
 import 'nordic.dart';
 import 'wear_scroll.dart';
 import 'water_lock.dart';
@@ -28,278 +29,651 @@ class WearCompanion extends StatefulWidget {
   State<WearCompanion> createState() => _WearCompanionState();
 }
 
+enum _Page { home, time, temperature }
+
 class _WearCompanionState extends State<WearCompanion> {
-  String page = 'home', kind = 'shower';
-  int seconds = 180;
-  double? temperature = 5;
+  _Page page = _Page.home;
+  String kind = 'shower';
+  int seconds = 30;
+  int temperature = 5;
+  bool timed = true, measured = false;
+
   @override
   void didUpdateWidget(covariant WearCompanion oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if ((oldWidget.data['active'] != null && widget.data['active'] == null) ||
+    if (phoneRequest != null ||
+        (oldWidget.data['active'] != null && widget.data['active'] == null) ||
         (oldWidget.data['watchPulse'] != null &&
             widget.data['watchPulse'] == null)) {
-      page = 'home';
+      page = _Page.home;
     }
   }
 
   String t(String de, String en) => widget.language == 'de' ? de : en;
+
+  String activity(Object? name) => switch (name) {
+    'bath' => t('Eisbad', 'Ice bath'),
+    'shower' => t('Dusche', 'Shower'),
+    _ => t('Atmen', 'Breathe'),
+  };
+
+  void selectKind(String value) => setState(() {
+    kind = value;
+    seconds = 30;
+    timed = value == 'shower';
+    temperature = 5;
+    measured = false;
+    page = _Page.time;
+  });
+
+  void back() => setState(() {
+    page = page == _Page.temperature ? _Page.time : _Page.home;
+  });
+
   Widget button(
-    String label,
-    VoidCallback onTap, {
+    Widget child,
+    VoidCallback? onTap, {
     NordicTone tone = NordicTone.ice,
-    bool compact = false,
+    double height = 42,
+    double fontSize = 14,
   }) => NordicButton(
-    height: 44,
-    fontSize: compact ? 13 : 14,
+    height: height,
+    minWidth: 32,
+    fontSize: fontSize,
     radius: 22,
-    padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 8, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     tone: tone,
     onPressed: widget.busy ? null : onTap,
-    child: Text(label, textAlign: TextAlign.center),
+    child: FittedBox(fit: BoxFit.scaleDown, child: child),
   );
-  Widget gap() => const SizedBox(height: 10);
-  Widget heading(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+
+  Widget caption(String text, {double size = 13, Color? color}) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w600,
+      height: 1.16,
+      color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
     ),
   );
-  Widget back() =>
-      button(t('Zurück', 'Back'), () => setState(() => page = 'home'));
-  Widget stepper(String value, VoidCallback minus, VoidCallback plus) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+
+  Widget actions(
+    double diameter, {
+    required String action,
+    required VoidCallback onAction,
+    required IconData icon,
+    required String secondary,
+    required VoidCallback? onSecondary,
+  }) {
+    final compact = diameter < 188;
+    final height = compact ? 36.0 : 40.0;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: diameter * .68,
         child: Row(
           children: [
-            for (var i = 0; i < 3; i++)
-              if (i == 1)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        value,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              else
-                SizedBox(
-                  width: 40,
-                  child: NordicButton(
-                    height: 44,
-                    minWidth: 32,
-                    fontSize: 20,
-                    padding: EdgeInsets.zero,
-                    radius: 16,
-                    onPressed: i == 0 ? minus : plus,
-                    child: Text(i == 0 ? '−' : '+'),
-                  ),
-                ),
-          ],
-        ),
-      );
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final diameter = math.min(box.maxWidth, box.maxHeight);
-      final active = widget.data['active'] as Map?;
-      final pulse = widget.data['watchPulse'] as Map?;
-      final children = <Widget>[];
-      if (active != null) {
-        children.addAll([
-          Text(
-            active['kind'] == 'bath'
-                ? t('Eisbad', 'Ice bath')
-                : t('Dusche', 'Shower'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.1,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            durationLabel((active['durationMs'] as num? ?? 0).toInt()),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 34,
-              height: 1.1,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            active['bpm'] == null
-                ? t('♥ Warte auf Puls', '♥ Waiting for pulse')
-                : '♥ ${active['bpm']} bpm',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, height: 1.1),
-          ),
-          const SizedBox(height: 9),
-          Builder(
-            builder: (context) => WearWaterLock.lockedOf(context)
-                ? const SizedBox(height: 48)
-                : button(
-                    t('Beenden', 'Finish'),
-                    widget.onStopCold,
-                    tone: NordicTone.sun,
-                  ),
-          ),
-          gap(),
-          if (active['temperature'] != null)
-            Text('${active['temperature']} °C', textAlign: TextAlign.center),
-        ]);
-      } else if (pulse != null) {
-        children.addAll([
-          heading(
-            pulse['kind'] == 'shower'
-                ? t('Dusche', 'Shower')
-                : pulse['kind'] == 'bath'
-                ? t('Eisbad', 'Ice bath')
-                : t('Atmen', 'Breathe'),
-          ),
-          Text(
-            pulse['bpm'] == null ? '♥ —' : '♥ ${pulse['bpm']}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700),
-          ),
-          gap(),
-          Text(
-            pulse['waiting'] == true
-                ? t('Bereit', 'Ready')
-                : t('Training am Telefon', 'Training on phone'),
-            textAlign: TextAlign.center,
-          ),
-          gap(),
-          button(
-            t('Puls aus', 'Stop pulse'),
-            widget.onStopPulse,
-            tone: NordicTone.sun,
-          ),
-        ]);
-      } else if (page == 'time') {
-        children.addAll([
-          heading(t('Zielzeit', 'Target time')),
-          stepper(
-            seconds == 0 ? t('Ohne', 'None') : durationLabel(seconds * 1000),
-            () => setState(() => seconds = math.max(0, seconds - 30)),
-            () => setState(() => seconds = math.min(1800, seconds + 30)),
-          ),
-          button(
-            t('Weiter', 'Next'),
-            () => setState(() => page = 'temperature'),
-            tone: NordicTone.sun,
-          ),
-          gap(),
-          back(),
-        ]);
-      } else if (page == 'temperature') {
-        children.addAll([
-          heading(t('Temperatur', 'Temperature')),
-          if (temperature == null) ...[
-            button(
-              t('Ohne Angabe', 'Skip temperature'),
-              () => widget.onStartCold(kind, seconds, null),
-              tone: NordicTone.sun,
-            ),
-            gap(),
-            button(
-              t('Einstellen', 'Set temperature'),
-              () => setState(() => temperature = 5),
-            ),
-          ] else ...[
-            stepper(
-              '${temperature!.toStringAsFixed(0)} °C',
-              () =>
-                  setState(() => temperature = math.max(-2, temperature! - 1)),
-              () =>
-                  setState(() => temperature = math.min(40, temperature! + 1)),
-            ),
-            button(
-              t('Starten', 'Start'),
-              () => widget.onStartCold(kind, seconds, temperature),
-              tone: NordicTone.sun,
-            ),
-          ],
-          gap(),
-          back(),
-        ]);
-      } else {
-        children.addAll([
-          heading('Easy Hof'),
-          Row(
-            children: [
-              Expanded(
+            if (onSecondary != null) ...[
+              SizedBox(
+                width: compact ? 40 : 44,
                 child: button(
-                  t('Dusche', 'Shower'),
-                  () => setState(() {
-                    kind = 'shower';
-                    seconds = 180;
-                    temperature = 5;
-                    page = 'time';
-                  }),
-                  tone: NordicTone.sun,
-                  compact: true,
+                  Icon(icon, size: 20, semanticLabel: secondary),
+                  onSecondary,
+                  height: height,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: button(
-                  t('Eisbad', 'Ice bath'),
-                  () => setState(() {
-                    kind = 'bath';
-                    seconds = 300;
-                    temperature = 5;
-                    page = 'time';
-                  }),
-                  compact: true,
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: button(
+                Text(action),
+                onAction,
+                tone: NordicTone.sun,
+                height: height,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Phone requests can outlive the sender in the local Data Layer cache.
+  /// Mirror the freshness window used by BreathingPulseService.
+  Map? get phoneRequest {
+    final request = widget.data['breathingRequest'];
+    if (request is! Map || request['ended'] == true) return null;
+    final sent = request['sentAt'];
+    if (sent is! num) return null;
+    final age = DateTime.now().millisecondsSinceEpoch - sent;
+    return age >= 0 && age <= 30000 ? request : null;
+  }
+
+  List<Widget> home(double diameter) {
+    final compact = diameter < 180;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
+    final request = phoneRequest;
+    final cold = request?['kind'] == 'bath' || request?['kind'] == 'shower';
+    final gap = SizedBox(height: compact ? 6 : 9);
+    Widget shortcut(String value) {
+      final shower = value == 'shower';
+      return button(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              shower ? Icons.shower_rounded : Icons.ac_unit_rounded,
+              size: 19,
+            ),
+            Text(activity(value), style: const TextStyle(height: 1.2)),
+          ],
+        ),
+        () => selectKind(value),
+        tone: shower ? NordicTone.sun : NordicTone.ice,
+        height: compact ? 40 : 47,
+        fontSize: 13,
+      );
+    }
+
+    return [
+      Semantics(
+        header: true,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const EasyHofMark(size: 20),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Easy Hof',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      gap,
+      if (request != null) ...[
+        Icon(
+          Icons.phone_android_rounded,
+          size: compact ? 26 : 31,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(height: 3),
+        caption(
+          request['paused'] == true
+              ? t('Pause am Handy', 'Paused on phone')
+              : t('Training am Handy', 'Training on phone'),
+        ),
+      ] else if (largeText) ...[
+        shortcut('shower'),
+        gap,
+        shortcut('bath'),
+      ] else
+        Row(
+          children: [
+            Expanded(child: shortcut('shower')),
+            const SizedBox(width: 8),
+            Expanded(child: shortcut('bath')),
+          ],
+        ),
+      gap,
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: diameter * .035),
+        child: button(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.monitor_heart_outlined, size: 17),
+                  const SizedBox(width: 5),
+                  Text(
+                    cold
+                        ? t('Puls teilen', 'Share pulse')
+                        : activity('breathing'),
+                    style: const TextStyle(height: 1.12),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                cold
+                    ? activity(request?['kind'])
+                    : t('Puls übertragen', 'Share pulse'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                  height: 1.15,
                 ),
               ),
             ],
           ),
-          gap(),
-          button(t('Atmen', 'Breathe'), widget.onStartPulse),
-          gap(),
-        ]);
+          widget.onStartPulse,
+          height: compact ? 40 : 45,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> setup(double diameter) {
+    final time = page == _Page.time;
+    final compact = diameter < 188;
+    final label = time
+        ? t('Zielzeit', 'Target time')
+        : t('Temperatur', 'Temperature');
+    final selected = time ? timed : measured;
+    final value = selected
+        ? (time ? durationLabel(seconds * 1000) : '$temperature °C')
+        : t('Ohne', 'None');
+    final selectedTime = timed
+        ? durationLabel(seconds * 1000)
+        : t('ohne Ziel', 'no target');
+    final hint = switch ((time, kind)) {
+      (false, _) => t('Luft nie anhalten', 'No breath holds'),
+      (true, 'bath') => t('Nie allein baden', 'Never bathe alone'),
+      _ =>
+        compact
+            ? t('Zielzeit optional', 'Target is optional')
+            : t('Langsam beginnen', 'Start gradually'),
+    };
+    final small = compact ? 36.0 : 40.0;
+    final colors = Theme.of(context).colorScheme;
+    void toggle() => setState(() {
+      if (time) {
+        timed = !timed;
+      } else {
+        measured = !measured;
       }
-      if (widget.error != null) {
-        children.add(Text(widget.error!, textAlign: TextAlign.center));
+    });
+
+    void adjust(int direction) => setState(() {
+      if (time) {
+        final next = (timed ? seconds : 0) + direction * 30;
+        timed = next > 0;
+        if (timed) seconds = math.min(next, 1800);
+      } else {
+        if (measured) temperature = (temperature + direction).clamp(-2, 40);
+        measured = true;
       }
+    });
+
+    Widget change(bool more) {
+      final enabled = time
+          ? (more ? !timed || seconds < 1800 : timed)
+          : (more
+                ? !measured || temperature < 40
+                : measured && temperature > -2);
+      final description = switch ((time, more)) {
+        (true, true) => t('30 Sekunden mehr', 'Add 30 seconds'),
+        (true, false) => t('30 Sekunden weniger', 'Subtract 30 seconds'),
+        (false, true) when !measured => t(
+          'Temperatur angeben',
+          'Set temperature',
+        ),
+        (false, true) => t('Ein Grad mehr', 'Add one degree'),
+        (false, false) => t('Ein Grad weniger', 'Subtract one degree'),
+      };
+      return SizedBox(
+        width: compact ? 40 : 44,
+        child: button(
+          Text(more ? '+' : '−', semanticsLabel: description),
+          enabled ? () => adjust(more ? 1 : -1) : null,
+          height: small,
+          fontSize: 21,
+        ),
+      );
+    }
+
+    return [
+      Semantics(
+        checked: selected,
+        enabled: !widget.busy,
+        label: time
+            ? t('Zielzeit verwenden', 'Use target time')
+            : t('Temperatur speichern', 'Record temperature'),
+        onTap: widget.busy ? null : toggle,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: widget.busy ? null : toggle,
+          borderRadius: BorderRadius.circular(20),
+          child: SizedBox(
+            height: compact ? 36 : 38,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: diameter * .07),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      selected
+                          ? Icons.check_box_rounded
+                          : Icons.check_box_outline_blank_rounded,
+                      size: 19,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      Row(
+        children: [
+          change(false),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  semanticsLabel: selected
+                      ? value
+                      : t('Ohne Angabe', 'Not recorded'),
+                  style: TextStyle(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? colors.onSurface
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          change(true),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Column(
+          children: [
+            if (!compact)
+              caption(
+                time
+                    ? '${activity(kind)} · optional'
+                    : '${activity(kind)} · $selectedTime',
+                size: 12,
+              ),
+            caption(hint, size: 12, color: sun),
+          ],
+        ),
+      ),
+      actions(
+        diameter,
+        action: time ? t('Weiter', 'Next') : t('Starten', 'Start'),
+        onAction: time
+            ? () => setState(() => page = _Page.temperature)
+            : () => widget.onStartCold(
+                kind,
+                timed ? seconds : 0,
+                measured ? temperature.toDouble() : null,
+              ),
+        icon: Icons.arrow_back_rounded,
+        secondary: t('Zurück', 'Back'),
+        onSecondary: back,
+      ),
+    ];
+  }
+
+  String pulseStatus(Map record) => switch (record['hrStatus']) {
+    'denied' || 'stopped' => t('Puls inaktiv', 'Pulse off'),
+    'busy' => t('Sensor belegt', 'Sensor busy'),
+    'unavailable' => t('Kein Sensor', 'Unavailable'),
+    'stale' || 'ok' => t('Kein Signal', 'No signal'),
+    _ => t('Warte auf Puls', 'Waiting for pulse'),
+  };
+
+  Widget recording(BuildContext context, Map record, bool remote, double d) {
+    final colors = Theme.of(context).colorScheme;
+    final locked = WearWaterLock.lockedOf(context);
+    final relock = WearWaterLock.relockOf(context);
+    final waiting = remote && record['waiting'] == true;
+    final request = phoneRequest;
+    final phoneStatus = request == null || request['id'] != record['id']
+        ? t('Letzter Stand', 'Last update')
+        : request['paused'] == true
+        ? t('Pause am Handy', 'Paused on phone')
+        : t('Training am Handy', 'Training on phone');
+    final elapsed = (record['durationMs'] as num? ?? 0).toInt();
+    final goal = (record['goalSeconds'] as num? ?? 0).toInt() * 1000;
+    final reached =
+        goal > 0 && (record['goalReached'] == true || elapsed >= goal);
+    final temp = record['temperature'];
+    final degrees = temp is num
+        ? ' · ${temp.toStringAsFixed(temp % 1 == 0 ? 0 : 1).replaceFirst('.', t(',', '.'))} °C'
+        : '';
+    final bpm = record['bpm'];
+    final rate = bpm == null ? pulseStatus(record) : '$bpm bpm';
+    final clock = durationLabel(elapsed);
+
+    Widget line(Widget content, {int flex = 2}) => Expanded(
+      flex: flex,
+      child: FittedBox(fit: BoxFit.scaleDown, child: content),
+    );
+
+    Widget pulse() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.favorite_rounded,
+          color: sun,
+          size: remote && bpm != null ? 21 : 15,
+        ),
+        const SizedBox(width: 4),
+        caption(
+          rate,
+          size: remote && bpm != null ? 27 : 15,
+          color: colors.onSurface,
+        ),
+      ],
+    );
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (goal > 0)
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: CircularProgressIndicator(
+                value: (elapsed / goal).clamp(0, 1),
+                strokeWidth: 3,
+                strokeCap: StrokeCap.round,
+                color: reached ? sun : colors.primary,
+                backgroundColor: colors.primary.withValues(alpha: .18),
+              ),
+            ),
+          ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(d * .15, d * .10, d * .15, 0),
+          child: Column(
+            children: [
+              line(
+                SizedBox(
+                  width: d * .58,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: widget.error != null
+                        ? Semantics(
+                            liveRegion: true,
+                            excludeSemantics: true,
+                            label: widget.error,
+                            child: caption(
+                              t('Erneut versuchen', 'Try again'),
+                              color: colors.error,
+                            ),
+                          )
+                        : caption(
+                            '${activity(record['kind'])}$degrees',
+                            size: 15,
+                            color: colors.primary,
+                          ),
+                  ),
+                ),
+              ),
+              if (waiting) ...[
+                line(
+                  Icon(
+                    Icons.phone_android_rounded,
+                    color: colors.primary,
+                    size: 32,
+                  ),
+                  flex: 4,
+                ),
+                line(
+                  caption(
+                    t('Am Handy starten', 'Start on phone'),
+                    size: 15,
+                    color: colors.onSurface,
+                  ),
+                ),
+                line(caption(t('Bis zu 3 Min. bereit', 'Ready for 3 min'))),
+              ] else if (remote) ...[
+                line(pulse(), flex: 4),
+                line(caption(phoneStatus)),
+                line(caption(clock, size: 15)),
+              ] else ...[
+                line(
+                  Text(
+                    clock,
+                    style: const TextStyle(
+                      fontFamily: 'Manrope',
+                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontWeight: FontWeight.w700,
+                      fontSize: 44,
+                      height: 1.06,
+                    ),
+                  ),
+                  flex: 5,
+                ),
+                if (goal > 0)
+                  line(
+                    Semantics(
+                      liveRegion: reached,
+                      child: caption(
+                        reached
+                            ? t('Ziel erreicht', 'Target reached')
+                            : '${t('Ziel', 'Target')} ${durationLabel(goal)}',
+                        color: reached ? sun : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  line(caption(t('Ruhig weiteratmen', 'Breathe steadily'))),
+                line(pulse()),
+              ],
+              SizedBox(height: d * .025),
+              SizedBox(
+                height: d * WearWaterLock.controlsFraction,
+                child: locked
+                    ? null
+                    : actions(
+                        d,
+                        action: remote
+                            ? t('Puls aus', 'Stop pulse')
+                            : t('Beenden', 'Finish'),
+                        onAction: remote
+                            ? widget.onStopPulse
+                            : widget.onStopCold,
+                        icon: Icons.lock_outline_rounded,
+                        secondary: t('Wieder sperren', 'Lock again'),
+                        onSecondary: relock,
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget content(double d) {
+    final active = widget.data['active'] as Map?;
+    final record = active ?? widget.data['watchPulse'] as Map?;
+    final cold =
+        active != null ||
+        record?['kind'] == 'shower' ||
+        record?['kind'] == 'bath';
+    final editing = record == null && page != _Page.home;
+    final error = widget.error;
+    return PopScope(
+      canPop: !editing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && editing && !widget.busy) back();
+      },
+      child: WearWaterLock(
+        language: widget.language,
+        allowTouchUnlock: widget.data['hasRotary'] == false,
+        haptics: widget.data['companionSettings']?['haptics'] != false,
+        activeId: cold ? (record?['id'] ?? record?['kind']).toString() : null,
+        child: record != null
+            ? Builder(
+                builder: (context) =>
+                    recording(context, record, active == null, d),
+              )
+            : WearScroll(
+                key: ValueKey((page, error)),
+                padding: EdgeInsets.fromLTRB(
+                  d * .12,
+                  math.max(
+                    d * (editing ? .075 : .13),
+                    (d - (editing ? 164 : 145)) / 2,
+                  ),
+                  d * .12,
+                  d * .14,
+                ),
+                children: [
+                  if (error != null)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: caption(
+                          error,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ...editing ? setup(d) : home(d),
+                ],
+              ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final d = math.min(box.maxWidth, box.maxHeight);
       return Center(
         child: ClipOval(
           child: SizedBox.square(
-            dimension: diameter,
-            child: WearWaterLock(
-              language: widget.language,
-              activeId: active == null
-                  ? null
-                  : (active['id'] ?? active['kind']).toString(),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeBottom: true,
-                child: Scaffold(
-                  backgroundColor: Colors.transparent,
-                  body: WearScroll(
-                    key: ValueKey('${active != null}-${pulse != null}-$page'),
-                    padding: EdgeInsets.fromLTRB(
-                      diameter * .17,
-                      diameter * (active != null ? .14 : .19),
-                      diameter * .17,
-                      diameter * .23,
-                    ),
-                    children: children,
-                  ),
-                ),
+            dimension: d,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              removeBottom: true,
+              child: Scaffold(
+                backgroundColor: Colors.transparent,
+                body: content(d),
               ),
             ),
           ),
@@ -318,6 +692,7 @@ class WearConfirmation extends StatelessWidget {
     required this.accept,
   });
   final String title, message, back, accept;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
@@ -328,72 +703,41 @@ class WearConfirmation extends StatelessWidget {
             dimension: d,
             child: Material(
               color: Theme.of(context).colorScheme.surface,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  d * .17,
-                  d * .16,
-                  d * .17,
-                  d * .17,
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 32,
-                          child: NordicButton(
-                            height: 32,
-                            minWidth: 32,
-                            radius: 12,
-                            padding: EdgeInsets.zero,
-                            onPressed: () => Navigator.pop(context, false),
-                            child: Icon(
-                              Icons.arrow_back,
-                              size: 18,
-                              semanticLabel: back,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              height: 1.1,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+              child: WearScroll(
+                padding: EdgeInsets.all(d * .16),
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 5),
-                    Expanded(
-                      child: WearScroll(
-                        children: [
-                          Text(
-                            message,
-                            style: const TextStyle(fontSize: 12, height: 1.35),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    message,
+                    style: const TextStyle(fontSize: 14, height: 1.35),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final confirm in [true, false]) ...[
                     NordicButton(
-                      height: 44,
+                      height: 42,
                       fontSize: 14,
-                      tone: NordicTone.sun,
+                      tone: confirm ? NordicTone.sun : NordicTone.ice,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
                         vertical: 6,
                       ),
-                      onPressed: () => Navigator.pop(context, true),
-                      child: Text(accept),
+                      onPressed: () => Navigator.pop(context, confirm),
+                      child: Text(
+                        confirm ? accept : back,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
+                    const SizedBox(height: 6),
                   ],
-                ),
+                ],
               ),
             ),
           ),

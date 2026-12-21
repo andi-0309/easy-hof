@@ -1,6 +1,7 @@
 package io.github.andi_0309.easyhof
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -8,6 +9,9 @@ import java.util.UUID
 
 /** One durable record per session; tombstones survive reconnects. */
 object SessionStore {
+    // Both the engine and this cache disappear with the app process. Never
+    // serialize an unchanged archive for each second of a live timer.
+    private var revision = 0L
     private fun prefs(context: Context) = context.getSharedPreferences("easy_hof", Context.MODE_PRIVATE)
     @Synchronized fun all(context: Context): List<JSONObject> {
         val array = JSONArray(prefs(context).getString("sessions", "[]"))
@@ -34,9 +38,23 @@ object SessionStore {
         if (record.optInt("hrCount") > 0 && (!record.has("hrSum") || !record.has("hrMin") || !record.has("hrMax"))) return false
         return true
     }
-    @Synchronized fun merge(context: Context, incoming: JSONObject): Boolean {
+    // SharedPreferences can update its in-memory map before a disk write fails.
+    // Restore both keys on failure so a later snapshot cannot report a phantom save.
+    // All writers of these two keys hold the SessionStore lock.
+    private fun commitTraining(context: Context, editor: SharedPreferences.Editor) {
+        val store = prefs(context)
+        val sessions = store.getString("sessions", null)
+        val checkpoint = store.getString("active", null)
+        try {
+            check(editor.commit()) { "Storage unavailable" }
+        } catch (e: Exception) {
+            runCatching { store.edit().putString("sessions", sessions).putString("active", checkpoint).commit() }
+            throw e
+        }
+    }
+
+    @Synchronized fun merge(context: Context, incoming: JSONObject, closeCold: Boolean = false): Boolean {
         if (!valid(incoming)) return false
-        if (incoming.optBoolean("deleted")) BreathingPulse.delete(context, incoming.optString("id"))
         val records = all(context).toMutableList()
         val index = records.indexOfFirst { it.optString("id") == incoming.optString("id") }
         if (index >= 0) {
@@ -47,17 +65,26 @@ object SessionStore {
             if (old.toString() == incoming.toString()) return false
             records[index] = incoming
         } else records.add(incoming)
-        check(prefs(context).edit().putString("sessions", JSONArray(records).toString()).commit()) { "Storage unavailable" }
+        val editor = prefs(context).edit().putString("sessions", JSONArray(records).toString())
+        if (closeCold) {
+            check(active(context)?.optString("id") == incoming.getString("id"))
+            editor.remove("active")
+        }
+        commitTraining(context, editor)
+        revision++
+        // The pulse cache and Wear DataItem must survive a failed history write.
+        if (incoming.optBoolean("deleted")) BreathingPulse.delete(context, incoming.getString("id"))
         HealthArchive.changed(context)
         return true
     }
-    fun newSession(context: Context, record: JSONObject): JSONObject {
+    fun newSession(context: Context, record: JSONObject, closeCold: Boolean = false): JSONObject {
         record.put("id", record.optString("id").ifBlank { UUID.randomUUID().toString() })
         record.put("updatedAt", System.currentTimeMillis())
         record.put("source", if (context.packageManager.hasSystemFeature("android.hardware.type.watch")) "wear" else "phone")
         BreathingPulse.attach(context, record)
         require(valid(record)) { "Invalid session" }
-        merge(context, record)
+        val stored = merge(context, record, closeCold)
+        if (closeCold) check(stored) { "Session could not be finalized" }
         SessionSync.publish(context, record)
         return record
     }
@@ -68,9 +95,29 @@ object SessionStore {
         merge(context, tombstone)
         SessionSync.publish(context, tombstone)
     }
-    fun active(context: Context): JSONObject? = prefs(context).getString("active", null)?.let { JSONObject(it) }
-    fun active(context: Context, record: JSONObject?) {
-        check(prefs(context).edit().putString("active", record?.toString()).commit()) { "Storage unavailable" }
+    @Synchronized fun active(context: Context): JSONObject? = prefs(context).getString("active", null)?.let { JSONObject(it) }
+    @Synchronized fun active(context: Context, record: JSONObject?) {
+        commitTraining(context, prefs(context).edit().putString("active", record?.toString()))
+    }
+    /** Recover the last durable checkpoint without restarting or extending its clock. */
+    @Synchronized fun recoverCold(context: Context): Boolean {
+        if (ColdService.instance != null) return true
+        var id: String? = null
+        return try {
+            val orphan = active(context) ?: return true
+            id = orphan.getString("id")
+            if (all(context).any { it.optString("id") == id }) {
+                // Legacy versions could leave the checkpoint after the final save.
+                active(context, null)
+            } else {
+                orphan.put("interrupted", true).remove("bpm")
+                newSession(context, orphan, closeCold = true)
+            }
+            true
+        } catch (_: Exception) {
+            ColdService.storageFailed(id)
+            false
+        }
     }
     fun setting(context: Context, value: String? = null): String {
         if (value != null) check(prefs(context).edit().putString("settings", value).commit())
@@ -78,19 +125,18 @@ object SessionStore {
     }
     fun status(context: Context, value: String) { prefs(context).edit().putString("syncStatus", value).apply() }
     fun received(context: Context) { prefs(context).edit().putString("lastReceived", Instant.now().toString()).apply(); status(context, "received") }
-    fun snapshot(context: Context): JSONObject {
-        // A service killed by Android is recovered using its last durable checkpoint,
-        // never by pretending it kept recording while dead.
-        if (ColdService.instance == null) {
-            val orphan = active(context)
-            if (orphan != null) {
-                orphan.put("interrupted", true).remove("bpm")
-                newSession(context, orphan)
-                active(context, null)
+    fun snapshot(context: Context, knownRevision: Long? = null): JSONObject {
+        recoverCold(context)
+        val result = synchronized(this) {
+            val state = JSONObject().put("revision", revision)
+            if (knownRevision != revision) {
+                val sessions = all(context).filter { !it.optBoolean("deleted") }.sortedByDescending { it.optString("startedAt") }
+                state.put("sessions", JSONArray(sessions))
             }
+            state
         }
-        val sessions = all(context).filter { !it.optBoolean("deleted") }.sortedByDescending { it.optString("startedAt") }
-        return JSONObject().put("sessions", JSONArray(sessions))
+        return result
+            .put("coldError", ColdService.storageErrorId?.let { JSONObject().put("id", it).put("code", "coldStorage") })
             .put("active", ColdService.instance?.snapshot() ?: BreathingPulse.remoteCold(context) ?: JSONObject.NULL)
             .put("phoneAppAvailable", if (prefs(context).contains("phoneAppAvailable")) prefs(context).getBoolean("phoneAppAvailable", false) else JSONObject.NULL)
             .put("companionSettings", setting(context).takeIf { it.isNotBlank() }?.let { JSONObject(it) } ?: JSONObject.NULL)

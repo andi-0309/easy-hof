@@ -3,7 +3,7 @@
 # Easy Hof
 ### Ein klarer Kopf. Ein ruhiger Atem. Dein Moment.
 
-Offline-Atemtraining und Kälteroutinen für **Android & Wear OS**.
+Atmung, Kälte und Fokus für **Android & Wear OS**.
 Deutsch und Englisch. Ohne Konto. Ohne Abo. Ohne Tracking.
 
 [![Build](https://github.com/andi-0309/easy-hof/actions/workflows/android.yml/badge.svg)](https://github.com/andi-0309/easy-hof/actions/workflows/android.yml)
@@ -12,31 +12,50 @@ Deutsch und Englisch. Ohne Konto. Ohne Abo. Ohne Tracking.
 
 [**App herunterladen**](https://github.com/andi-0309/easy-hof/releases/latest) · [Installation](#installation) · [Wear OS](#deine-uhr-deine-routine) · [Datenschutz](PRIVACY.md) · [Mitmachen](#mitmachen)
 
-**Nordic Elements:** Vektorberge, nordische Farben und plastische Bedienelemente – auf Smartphone und Uhr.
+<img src="docs/screenshots/heute.png" alt="Deine Routine und die drei Einstiege" width="30%">
+<img src="docs/screenshots/atmen.png" alt="Geführter Atemzug im dunklen Design" width="30%">
+<img src="docs/screenshots/kaelte.png" alt="Kältetimer mit optionalem Ziel" width="30%">
 
 </div>
 
-## Weniger Ablenkung. Mehr bei dir.
+## Deine Routine
 
-Easy Hof begleitet dich durch Atemrunden, die kalte Dusche und dein Eisbad.
-Eine ruhige Oberfläche im Stil **Nordic Elements** verbindet Eisblau und Petrol
-mit warmen Sonnenakzenten. Große Bedienelemente, klare Zahlen und ein dunkles
-Design für den Abend lassen Platz für das Wesentliche: deine Routine.
+Auf **Heute** siehst du die abgeschlossenen Einheiten des Tages und deinen
+Vorsatz. Die drei Bereiche orientieren sich an der [Wim-Hof-Methode](https://www.wimhofmethod.com/practice-the-method).
+Der Leitfaden im Buchsymbol ist auch offline verfügbar. Die schneebedeckten
+Gipfel, der Fjord und die warme Sonne prägen den Stil **Nordic Elements**.
+Du kannst der Systemdarstellung folgen oder das helle bzw. dunkle Design wählen.
+Der Kreis in der Atemübung gibt den Rhythmus vor. Wenn du auf deinem Gerät
+Animationen reduzierst, bleiben die Phasen auch über Text und Ton erkennbar.
 
-| Atme in deinem Rhythmus | Finde deinen Moment in der Kälte |
-| --- | --- |
-| Einstellbare Runden, Atemzüge und Tempo | Dusche und Eisbad getrennt erfassen |
-| Sanfte Atemgeräusche zum Mitatmen | Dauer und optionale Temperatur festhalten |
-| Deutsche und englische Sprachführung | Optionales Zeitziel |
-| Atemhalten ohne Leistungsdruck | Herzfrequenz auf unterstützten Uhren |
-| Übersichtlicher Trainingsverlauf | Schnelle Aufzeichnung mit Wear OS |
+- **Atmen** startet mit drei Runden à 30 Atemzügen. Unter dem Stiftsymbol
+  wählst du vier Runden oder passt Anzahl und Tempo selbst an. Für den
+  Rhythmus gibt es Atemgeräusche, gesprochene Atemzüge oder nur Ansagen
+  beim Phasenwechsel. Du kannst den Ton auch ganz ausschalten.
+- **Kälte** bietet getrennte Timer für Dusche und Eisbad. Auf dem Telefon
+  kannst du zehn Sekunden Vorlauf wählen, um es trocken abzulegen.
+  Beende die Einheit jederzeit. Die Zielzeit ist optional.
+- **Fokus für heute** ist eine einminütige Übung von Easy Hof zur mentalen
+  Ausrichtung. Wähle einen Vorsatz, atme natürlich und bestätige ihn am Ende.
+  Der Vorsatz bleibt auf deinem Telefon und erscheint nur am gewählten Tag.
+  Unter **Einstellungen** kannst du eine tägliche lokale Erinnerung einschalten.
+  Android kann sie etwas später zustellen.
+
+Bei der [Atemübung](https://www.wimhofmethod.com/breathing-exercises) lässt du
+nach dem letzten Ausatmen die Luft locker draußen. Beim ersten Atemimpuls
+atmest du ein und tippst auf die große Taste oder in die Mitte. Du kannst die
+Zeit ausblenden. Der Erholungsatem dauert höchstens 15 Sekunden und lässt sich
+früher beenden. Verlässt du die App, pausiert die Übung. Nach einer unterbrochenen
+Atempause beginnt die Runde beim Fortsetzen von vorn.
 
 Du hast ohne Timer trainiert? Trage Duschen und Eisbäder mit Datum, Dauer und
 optionaler Temperatur nach – direkt unter **Kälte** oder im **Verlauf**, auf dem
 Smartphone. Die Einträge werden mit deinen Geräten abgeglichen.
 
-Der Verlauf zeigt kompakte Monatskarten und einen Trainingskalender. Tippe auf
-einen Tag für deine Einheiten und die Pulsverläufe neuer Uhr-Aufzeichnungen.
+Im **Verlauf** kannst du zwischen Kalender und Liste wechseln. Wische durch
+die Monate und tippe auf eine Trainingsart, um die Ansicht zu filtern.
+Ein Tag öffnet die einzelnen Einheiten mit Atemhaltezeiten und vorhandenen
+Pulsmessungen. Unterbrochene Einheiten bleiben im Verlauf erkennbar.
 
 Alle Ansagen, Atemgeräusche und Schriften sind in der App enthalten. Dein Training
 funktioniert offline. Sitzungen bleiben lokal, lassen sich als JSON sichern und
@@ -74,10 +93,9 @@ Android 9+ für das Smartphone. Die Uhr-App wird über Google Play verteilt.
 
 ## Deine Uhr. Deine Routine.
 
-Die Uhr ist die kompakte Ergänzung zum Telefon: Wähle **Dusche** oder **Eisbad**,
-stelle danach Zielzeit und Temperatur ein und starte die Aufzeichnung. Die
-kreisförmige Bedienfläche ist für runde Displays optimiert; eckige Displays zeigen
-im zusätzlichen Platz die Landschaft. Verlauf und Einstellungen bleiben am Telefon.
+Wähle auf der Uhr **Dusche** oder **Eisbad**. Du kannst Zielzeit und Temperatur
+angeben oder beide überspringen. Die Bedienfläche passt sich runden und
+eckigen Displays an. Verlauf und Einstellungen bleiben am Telefon.
 Eine laufende Kälteaufzeichnung funktioniert auch bei vorübergehend getrennter
 Verbindung und wird später synchronisiert.
 
@@ -88,15 +106,17 @@ auch zuerst am Telefon beginnen. Ein zusätzlicher Puls-Menüpunkt entfällt.
 Ohne Freigabe oder Messwerte läuft die Atemübung am Telefon weiter. Die
 Übertragung benötigt eine Geräteverbindung und Google Play-Dienste.
 
-**Kälte-Standardwerte:** Dusche 3 Minuten, Eisbad 5 Minuten, Temperatur 5 °C.
-Zielzeit und Temperatur lassen sich vor dem Start ändern; die Temperaturtasten
-verwenden 1-Grad-Schritte. Beim Erreichen der Zielzeit vibriert die Uhr deutlich.
+Bei der Dusche sind 30 Sekunden als optionale Orientierung für einen kühlen
+Abschluss nach dem warmen Duschen eingestellt. Das Eisbad startet ohne Zeitvorgabe.
+Eine Temperatur wird nur gespeichert, wenn du sie ausdrücklich angibst.
 
 **Krone & Wassersperre:** Die Krone scrollt Listen und Dialoge. Beim Start einer
 Dusche oder eines Eisbads sperrt Easy Hof seine Touch-Bedienung automatisch.
-Drehe die Krone, bis der Ring um das Schloss vollständig gefüllt ist, um wieder
-bedienen zu können. Die Sperre gilt innerhalb von Easy Hof; sie aktiviert keinen
-herstellerspezifischen systemweiten Wassermodus und keine Lautsprecherentleerung.
+Drehe zum Entsperren die Krone, bis der Ring um das Schloss gefüllt ist.
+Erkennt Android keine Drehkrone, halte das Schloss drei Sekunden lang gedrückt.
+Über das Schloss kannst du die Sperre erneut aktivieren.
+Die Sperre gilt nur innerhalb von Easy Hof. Der systemweite Wassermodus und
+die Lautsprecherentleerung bleiben unverändert.
 
 **Installation über Google Play:**
 
@@ -116,10 +136,13 @@ Synchronisierung benötigen beide Apps denselben Paketnamen und dieselbe Signatu
 ## Bewusst trainieren
 
 Atemübungen nur sitzend oder liegend an einem sicheren, trockenen Ort durchführen.
-**Nie im Wasser, unter der Dusche oder beim Fahren.** Nicht erzwingen und bei
-Unwohlsein abbrechen. Easy Hof ist eine unabhängige App, kein Medizinprodukt und
-keine offizielle App der Wim-Hof-Methode. Medizinische Hinweise stehen vor dem
-Training direkt in der App.
+**Nie im oder am Wasser, unter der Dusche oder beim Fahren.** Es kann zu einer
+Ohnmacht kommen. Trenne Atemübungen und Kälte zeitlich. Atme im Wasser normal
+weiter. Nimm ein Eisbad nur in Begleitung mit sicherem Ausstieg. Beende die
+Übung bei Unwohlsein. Puls und Timer können deine Sicherheit nicht beurteilen.
+Lies vor dem Einstieg die [Sicherheitshinweise](https://www.wimhofmethod.com/faq)
+und die [Hinweise zum Kaltbaden](https://www.wimhofmethod.com/art-of-cold-dipping).
+Easy Hof ist eine unabhängige, inoffizielle App und kein Medizinprodukt.
 
 ## Mitmachen
 
@@ -136,9 +159,11 @@ Die enthaltenen Schriften und Bibliotheken behalten ihre jeweiligen Lizenzen.
 
 ---
 
-**English:** Easy Hof is an offline Android and Wear OS companion for guided
-breathing and cold routines. Follow natural breath sounds, choose German or
-English guidance, and keep your history on your devices. Install the phone APK
+**English** · Easy Hof is an offline Android and Wear OS companion for guided
+breathing, cold exposure and daily intention setting. Choose German or English
+guidance and keep your training history on your devices. Practise breathing
+seated or lying down, away from water. Keep cold exposure separate.
+Install the phone APK
 through Obtainium using the repository URL and the `^easy-hof-phone\.apk$` filter.
 Use **Settings → Install watch app** to open Google Play and install Easy Hof
 on your watch. Watch updates are delivered through Google Play. No Easy Hof account,

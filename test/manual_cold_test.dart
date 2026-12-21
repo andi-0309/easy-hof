@@ -108,7 +108,7 @@ void main() {
         if (kind == 'bath') {
           expect(saved['temperature'], 7.5);
         } else {
-          expect(saved['temperature'], 5.0);
+          expect(saved.containsKey('temperature'), isFalse);
         }
         expect(find.text('Open'), findsOneWidget);
         expect(tester.takeException(), isNull);

@@ -23,13 +23,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cold').last);
     await tester.pumpAndSettle();
-    expect(find.text('3:00'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
     await tester.tap(find.text('Ice bath'));
     await tester.pumpAndSettle();
-    expect(find.text('5:00'), findsOneWidget);
+    expect(find.text('None'), findsOneWidget);
     await tester.tap(find.text('Shower'));
     await tester.pumpAndSettle();
-    expect(find.text('3:00'), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   }, skip: isWear);
   testWidgets(

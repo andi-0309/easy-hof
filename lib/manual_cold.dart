@@ -21,9 +21,9 @@ class ManualColdSession extends StatefulWidget {
 
 class _ManualColdSessionState extends State<ManualColdSession> {
   final form = GlobalKey<FormState>();
-  final minutes = TextEditingController(text: '2');
+  final minutes = TextEditingController(text: '0');
   final seconds = TextEditingController(text: '0');
-  final temperature = TextEditingController(text: '5');
+  final temperature = TextEditingController();
   DateTime finished = DateTime.now();
   late String kind;
   final id =
@@ -84,7 +84,18 @@ class _ManualColdSessionState extends State<ManualColdSession> {
       (int.tryParse(seconds.text) ?? 0);
 
   Future<void> save() async {
-    if (saving || !form.currentState!.validate()) return;
+    if (saving) return;
+    FocusScope.of(context).unfocus();
+    final invalid = form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      setState(() => error = null);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && invalid.first.mounted) {
+          Scrollable.ensureVisible(invalid.first.context, alignment: .45);
+        }
+      });
+      return;
+    }
     final end = finished;
     if (end.isAfter(DateTime.now())) {
       setState(
@@ -147,7 +158,9 @@ class _ManualColdSessionState extends State<ManualColdSession> {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 300;
+    final compact =
+        MediaQuery.sizeOf(context).width < 340 ||
+        MediaQuery.textScalerOf(context).scale(16) > 20;
     Widget gap() => const SizedBox(height: 16);
     Widget numberField(
       TextEditingController controller,
@@ -157,8 +170,10 @@ class _ManualColdSessionState extends State<ManualColdSession> {
       key: ValueKey(label),
       controller: controller,
       enabled: !saving,
+      selectAllOnFocus: true,
+      textInputAction: TextInputAction.next,
       keyboardType: TextInputType.number,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: label, errorMaxLines: 3),
       validator: (value) {
         final n = int.tryParse(value ?? '');
         return n == null || n < 0 || n > max
@@ -184,139 +199,153 @@ class _ManualColdSessionState extends State<ManualColdSession> {
               child: Form(
                 key: form,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 40),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
                   children: [
-                    Text(
-                      t(
-                        'Dusche oder Eisbad nachträglich erfassen.',
-                        'Log a completed shower or ice bath.',
-                      ),
-                    ),
-                    gap(),
-                    Text(t('Training', 'Training')),
-                    const SizedBox(height: 8),
-                    NordicDropdown<String>(
-                      value: kind,
-                      isExpanded: true,
-                      items: [
-                        DropdownMenuItem(
-                          value: 'shower',
-                          child: Text(t('Dusche', 'Shower')),
-                        ),
-                        DropdownMenuItem(
-                          value: 'bath',
-                          child: Text(t('Eisbad', 'Ice bath')),
-                        ),
-                      ],
-                      onChanged: saving
-                          ? null
-                          : (value) => setState(() => kind = value!),
-                    ),
-                    gap(),
-                    Text(t('Beendet am', 'Finished on')),
-                    const SizedBox(height: 8),
-                    NordicButton.icon(
-                      key: const Key('manual-date'),
-                      onPressed: saving ? null : pickDate,
-                      icon: const Icon(Icons.calendar_today_rounded),
-                      label: Text(
-                        MaterialLocalizations.of(
-                          context,
-                        ).formatMediumDate(finished),
-                      ),
-                    ),
-                    gap(),
-                    Text(t('Uhrzeit', 'Time')),
-                    const SizedBox(height: 8),
-                    NordicButton.icon(
-                      key: const Key('manual-time'),
-                      onPressed: saving ? null : pickTime,
-                      icon: const Icon(Icons.schedule_rounded),
-                      label: Text(
-                        MaterialLocalizations.of(context).formatTimeOfDay(
-                          TimeOfDay.fromDateTime(finished),
-                          alwaysUse24HourFormat:
-                              MediaQuery.alwaysUse24HourFormatOf(context),
-                        ),
-                      ),
-                    ),
-                    gap(),
-                    if (compact) ...[
-                      numberField(minutes, t('Minuten', 'Minutes'), 1440),
-                      gap(),
-                      numberField(seconds, t('Sekunden', 'Seconds'), 59),
-                    ] else
-                      Row(
+                    NordicCard(
+                      padding: EdgeInsets.all(compact ? 12 : 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: numberField(
-                              minutes,
-                              t('Minuten', 'Minutes'),
-                              1440,
+                          Text(
+                            t('Beendete Einheit', 'Completed session'),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          gap(),
+                          NordicSegmented<String>(
+                            selected: {kind},
+                            segments: [
+                              ButtonSegment(
+                                value: 'shower',
+                                label: Text(t('Dusche', 'Shower')),
+                              ),
+                              ButtonSegment(
+                                value: 'bath',
+                                label: Text(t('Eisbad', 'Ice bath')),
+                              ),
+                            ],
+                            onSelectionChanged: saving
+                                ? null
+                                : (value) => setState(() => kind = value.first),
+                          ),
+                          gap(),
+                          Text(t('Beendet am', 'Finished on')),
+                          const SizedBox(height: 8),
+                          NordicButton.icon(
+                            key: const Key('manual-date'),
+                            onPressed: saving ? null : pickDate,
+                            icon: const Icon(Icons.calendar_today_rounded),
+                            label: Text(
+                              MaterialLocalizations.of(
+                                context,
+                              ).formatMediumDate(finished),
                             ),
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: numberField(
-                              seconds,
-                              t('Sekunden', 'Seconds'),
-                              59,
+                          gap(),
+                          Text(t('Uhrzeit', 'Time')),
+                          const SizedBox(height: 8),
+                          NordicButton.icon(
+                            key: const Key('manual-time'),
+                            onPressed: saving ? null : pickTime,
+                            icon: const Icon(Icons.schedule_rounded),
+                            label: Text(
+                              MaterialLocalizations.of(context).formatTimeOfDay(
+                                TimeOfDay.fromDateTime(finished),
+                                alwaysUse24HourFormat:
+                                    MediaQuery.alwaysUse24HourFormatOf(context),
+                              ),
                             ),
+                          ),
+                          gap(),
+                          if (compact) ...[
+                            numberField(minutes, t('Minuten', 'Minutes'), 1440),
+                            gap(),
+                            numberField(seconds, t('Sekunden', 'Seconds'), 59),
+                          ] else
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: numberField(
+                                    minutes,
+                                    t('Minuten', 'Minutes'),
+                                    1440,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: numberField(
+                                    seconds,
+                                    t('Sekunden', 'Seconds'),
+                                    59,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          gap(),
+                          TextFormField(
+                            key: const Key('manual-temperature'),
+                            controller: temperature,
+                            enabled: !saving,
+                            selectAllOnFocus: true,
+                            textInputAction: TextInputAction.done,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                              signed: true,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: t(
+                                'Temperatur (optional)',
+                                'Temperature (optional)',
+                              ),
+                              suffixText: '°C',
+                              errorMaxLines: 4,
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return null;
+                              }
+                              final n = double.tryParse(
+                                value.trim().replaceAll(',', '.'),
+                              );
+                              return n == null ||
+                                      !n.isFinite ||
+                                      n < -2 ||
+                                      n > 40
+                                  ? t(
+                                      'Temperatur von −2 bis 40 °C',
+                                      'Temperature from −2 to 40 °C',
+                                    )
+                                  : null;
+                            },
+                          ),
+                          gap(),
+                          Text(
+                            t(
+                              'Der Eintrag wird ohne Pulsdaten mit deinen Geräten synchronisiert.',
+                              'This entry syncs with your devices without heart-rate data.',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          if (error != null) ...[
+                            gap(),
+                            Text(
+                              error!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ],
+                          gap(),
+                          SunButton(
+                            onPressed: saving ? null : save,
+                            icon: Icons.check_rounded,
+                            label: saving
+                                ? t('Speichern …', 'Saving …')
+                                : t('Speichern', 'Save'),
                           ),
                         ],
                       ),
-                    gap(),
-                    TextFormField(
-                      key: const Key('manual-temperature'),
-                      controller: temperature,
-                      enabled: !saving,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                        signed: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: t(
-                          'Temperatur (optional)',
-                          'Temperature (optional)',
-                        ),
-                        suffixText: '°C',
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) return null;
-                        final n = double.tryParse(
-                          value.trim().replaceAll(',', '.'),
-                        );
-                        return n == null || !n.isFinite || n < -2 || n > 40
-                            ? t(
-                                'Temperatur von −2 bis 40 °C',
-                                'Temperature from −2 to 40 °C',
-                              )
-                            : null;
-                      },
-                    ),
-                    gap(),
-                    Text(
-                      t(
-                        'Manuelle Einträge enthalten keine Pulsmessung und werden mit deinen Geräten synchronisiert.',
-                        'Manual entries have no heart-rate readings and sync with your devices.',
-                      ),
-                    ),
-                    if (error != null) ...[
-                      gap(),
-                      Text(
-                        error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ],
-                    gap(),
-                    SunButton(
-                      onPressed: saving ? null : save,
-                      icon: Icons.check_rounded,
-                      label: saving
-                          ? t('Speichern …', 'Saving …')
-                          : t('Speichern', 'Save'),
                     ),
                   ],
                 ),

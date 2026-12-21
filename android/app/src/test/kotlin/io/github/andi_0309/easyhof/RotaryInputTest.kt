@@ -6,6 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
 
@@ -13,6 +14,10 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [35])
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class RotaryInputTest {
+    @Test fun noRotaryDeviceAllowsTouchFallback() {
+        assertFalse(RotaryInput.available(RuntimeEnvironment.getApplication()))
+    }
+
     private fun event(source: Int, action: Int = MotionEvent.ACTION_SCROLL): MotionEvent {
         val coords = MotionEvent.PointerCoords().apply { setAxisValue(MotionEvent.AXIS_SCROLL, 2f) }
         val pointer = MotionEvent.PointerProperties().apply { id = 0 }

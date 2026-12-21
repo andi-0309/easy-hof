@@ -24,10 +24,35 @@ class BreathingSession {
   final List<int> retentions = [];
 
   void start() {
+    if (phase != BreathPhase.ready) return;
     phase = BreathPhase.countdown;
   }
 
   bool get isFinalExhale => phase == BreathPhase.exhale && breath == breaths;
+
+  bool get restartsRound => phase == BreathPhase.retention || isFinalExhale;
+
+  /// Never ask someone to resume a breath hold after breathing normally
+  /// during an interruption. Only a deliberate breatheAgain records a hold.
+  void resume() {
+    if (!paused || phase == BreathPhase.done) return;
+    paused = false;
+    if (restartsRound) breath = 1;
+    switch (phase) {
+      case BreathPhase.countdown:
+      case BreathPhase.inhale:
+      case BreathPhase.exhale:
+      case BreathPhase.retention:
+        phase = BreathPhase.countdown;
+        phaseMs = 0;
+      case BreathPhase.recovery:
+        exhale();
+      case BreathPhase.rest:
+        phaseMs = 0;
+      default:
+        break;
+    }
+  }
 
   int? get phaseLimit => switch (phase) {
     BreathPhase.countdown => 3000,
@@ -39,7 +64,10 @@ class BreathingSession {
   };
 
   void advance(int milliseconds) {
-    if (paused || phase == BreathPhase.ready || phase == BreathPhase.done) {
+    if (milliseconds <= 0 ||
+        paused ||
+        phase == BreathPhase.ready ||
+        phase == BreathPhase.done) {
       return;
     }
     totalMs += milliseconds;
@@ -62,6 +90,7 @@ class BreathingSession {
           phase = BreathPhase.rest;
         case BreathPhase.rest:
           if (round == rounds) {
+            totalMs -= phaseMs; // The final tick can extend beyond the session.
             phase = BreathPhase.done;
             phaseMs = 0;
           } else {
@@ -75,11 +104,24 @@ class BreathingSession {
     }
   }
 
+  /// The final cue gives time to exhale gently. Users can finish it earlier.
+  void startHold() {
+    if (!isFinalExhale || paused) return;
+    phase = BreathPhase.retention;
+    phaseMs = 0;
+  }
+
   void breatheAgain() {
     if (phase != BreathPhase.retention || paused) return;
     retentions.add(phaseMs);
     phaseMs = 0;
     phase = BreathPhase.recovery;
+  }
+
+  void exhale() {
+    if (phase != BreathPhase.recovery || paused) return;
+    phase = BreathPhase.rest;
+    phaseMs = 0;
   }
 }
 
