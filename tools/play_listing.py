@@ -4,9 +4,10 @@ import hashlib
 import os
 from pathlib import Path
 import struct
+import time
 from urllib.parse import quote
 
-from check_play_access import Publisher
+from check_play_access import PlayError, Publisher
 
 ROOT = Path(__file__).resolve().parents[1] / 'docs/play/1.5.0/listing'
 LOCALES = ('de-DE', 'en-US')
@@ -48,6 +49,31 @@ def read_assets():
     return result
 
 
+def image_hashes(client, target):
+    images = client.request('GET', target).get('images', [])
+    return [image.get('sha256', '').lower() for image in images]
+
+
+def upload_image(client, target, previous, digest, data):
+    # A failed POST may have appended a screenshot. Reconcile before retrying.
+    for delay in (3, 10, 25, None):
+        try:
+            response = client.request('POST', target + '?uploadType=media', data)
+            if response['image']['sha256'].lower() != digest:
+                raise RuntimeError('Unexpected uploaded image checksum')
+            return
+        except PlayError as error:
+            if error.status not in (500, 502, 503, 504) or delay is None:
+                raise
+            print(f'Image {len(previous)+1}: HTTP {error.status}, checking state in {delay}s.')
+            time.sleep(delay)
+            current = image_hashes(client, target)
+            if current == previous + [digest]:
+                return
+            if current != previous:
+                raise RuntimeError('Image order changed during upload. Discarding edit.') from error
+
+
 def verify_saved(client, assets):
     """Read back the committed listing in a fresh edit without changing it."""
     edit = '/' + quote(client.request('POST', '', {})['id'], safe='')
@@ -60,8 +86,7 @@ def verify_saved(client, assets):
                 if saved.get(key, '').replace('\r\n', '\n') != value:
                     raise RuntimeError(f'Check saved {locale} {key} in Play Console')
             for kind, photos in artwork.items():
-                response = client.request('GET', f'{path}/{locale}/{kind}')
-                hashes = [i.get('sha256', '').lower() for i in response.get('images', [])]
+                hashes = image_hashes(client, f'{path}/{locale}/{kind}')
                 if hashes != list(photos):
                     raise RuntimeError(f'Check saved {locale} {kind} in Play Console')
             print(f'Confirmed {locale} text and all {sum(map(len, artwork.values()))} images in order.')
@@ -101,17 +126,17 @@ def stage(client, assets, save=False):
                 changed = True
             for kind, photos in artwork.items():
                 target = path + '/' + kind
-                existing = client.request('GET', target).get('images', [])
-                hashes = [i.get('sha256', '').lower() for i in existing]
+                hashes = image_hashes(client, target)
                 print(locale, kind, len(hashes), 'present,', len(photos), 'expected')
                 if hashes != list(photos)[:len(hashes)]:
                     raise RuntimeError(f'Different artwork already exists for {locale} {kind}. '
                                        'No existing files will be removed.')
                 for digest, data in list(photos.items())[len(hashes):]:
-                    response = client.request('POST', target + '?uploadType=media', data)
-                    if response['image']['sha256'].lower() != digest:
-                        raise RuntimeError(f'Unexpected checksum for {locale} {kind}')
+                    upload_image(client, target, hashes, digest, data)
+                    hashes.append(digest)
                     changed = True
+                if image_hashes(client, target) != list(photos):
+                    raise RuntimeError(f'Check image order for {locale} {kind} before saving')
         if changed:
             client.request('POST', edit + ':validate')
             if save:

@@ -1,8 +1,8 @@
 import hashlib
 import unittest
-from unittest.mock import patch
-from check_play_access import Publisher, PACKAGE
-from play_listing import read_assets, stage, verify_saved
+from unittest.mock import Mock, patch
+from check_play_access import PlayError, Publisher, PACKAGE
+from play_listing import read_assets, stage, upload_image, verify_saved
 
 
 class Store:
@@ -11,6 +11,7 @@ class Store:
         self.status = status
         self.existing = existing
         self.track = track
+        self.images = {}
 
     def request(self, method, path, body=None):
         self.calls.append((method, path))
@@ -23,13 +24,15 @@ class Store:
         if path.endswith('/listings'):
             return {'listings': [{'language': 'de-DE', 'video': 'preserve'}]}
         if isinstance(body, bytes):
-            return {'image': {'sha256': hashlib.sha256(body).hexdigest()}}
+            image = {'sha256': hashlib.sha256(body).hexdigest()}
+            self.images.setdefault(path.split('?')[0], []).append(image)
+            return {'image': image}
         if method == 'PUT' and path.endswith('/de-DE'):
             if body.get('video') != 'preserve':
                 raise AssertionError('video lost')
         if self.existing and path.endswith('/icon'):
             return {'images': [{'sha256': 'existing'}]}
-        return {}
+        return {'images': self.images.get(path, [])}
 
 
 class ListingTest(unittest.TestCase):
@@ -42,6 +45,29 @@ class ListingTest(unittest.TestCase):
         stage(store, self.assets)
         self.assertEqual(store.calls[-2:], [('POST', '/temp:validate'), ('DELETE', '/temp')])
         self.assertFalse(any(':commit' in path for _, path in store.calls))
+
+    @patch('play_listing.time.sleep')
+    def test_server_error_reconciles_before_retry(self, sleep):
+        for present in (False, True):
+            client = Mock()
+            image = {'sha256': 'abc'}
+            client.request.side_effect = [
+                PlayError(500, 'unknown outcome'),
+                {'images': [image] if present else []},
+                {'image': image},
+            ]
+            upload_image(client, '/images', [], 'abc', b'bytes')
+            self.assertEqual(client.request.call_count, 2 if present else 3)
+            self.assertEqual(client.request.call_args_list[1].args, ('GET', '/images'))
+
+    @patch('play_listing.time.sleep')
+    def test_no_retry_for_forbidden_or_conflicting_upload(self, sleep):
+        for status in (403, 503):
+            client = Mock()
+            client.request.side_effect = [PlayError(status, 'failed'), {'images': [{'sha256': 'other'}]}]
+            with self.assertRaises(RuntimeError):
+                upload_image(client, '/images', [], 'abc', b'bytes')
+            self.assertEqual(client.request.call_count, 1 if status == 403 else 2)
 
     def test_readback_checks_order_and_cleans_up(self):
         assets = self.assets

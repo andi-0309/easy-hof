@@ -13,6 +13,12 @@ PACKAGE = 'io.github.andi_0309.easyhof'
 API = 'https://androidpublisher.googleapis.com/androidpublisher/v3'
 
 
+class PlayError(RuntimeError):
+    def __init__(self, status, message):
+        self.status = status
+        super().__init__(f'Google Play API HTTP {status}: {message}')
+
+
 class Publisher:
     def __init__(self, token):
         self.token = token
@@ -39,7 +45,7 @@ class Publisher:
             except (ValueError, KeyError, TypeError):
                 message = 'Request rejected'
             message = message.replace(self.token, '[REDACTED]')
-            raise RuntimeError(f'Google Play API HTTP {error.code}: {message}') from None
+            raise PlayError(error.code, message) from None
 
 
 def internal_tracks(tracks):
