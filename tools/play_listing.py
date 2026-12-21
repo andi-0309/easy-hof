@@ -73,11 +73,17 @@ def stage(client, assets, save=False):
     edit = '/' + quote(client.request('POST', '', {})['id'], safe='')
     try:
         tracks = client.request('GET', edit + '/tracks').get('tracks', [])
+        blocked = []
         for track in tracks:
             for release in track.get('releases', []):
-                print(track['track'], release.get('status'), release.get('versionCodes'))
-                if release.get('status') != 'draft':
-                    raise RuntimeError('Active or previous rollout detected. Use Play Console.')
+                name, status = track['track'], release.get('status')
+                print(name, status, release.get('versionCodes'))
+                if status == 'completed' and name in ('internal', 'wear:internal'):
+                    continue
+                if status != 'draft':
+                    blocked.append(name)
+        if blocked:
+            raise RuntimeError('Check non-draft releases in Play Console: ' + ', '.join(blocked))
         default = client.request('GET', edit + '/details')['defaultLanguage']
         if default not in assets:
             raise RuntimeError(f'Check the default language in Play Console ({default}).')

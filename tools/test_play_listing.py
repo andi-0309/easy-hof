@@ -6,17 +6,18 @@ from play_listing import read_assets, stage, verify_saved
 
 
 class Store:
-    def __init__(self, status='draft', existing=False):
+    def __init__(self, status='draft', existing=False, track='internal'):
         self.calls = []
         self.status = status
         self.existing = existing
+        self.track = track
 
     def request(self, method, path, body=None):
         self.calls.append((method, path))
         if not path:
             return {'id': 'temp'}
         if path.endswith('/tracks'):
-            return {'tracks': [{'track': 'internal', 'releases': [{'status': self.status}]}]}
+            return {'tracks': [{'track': self.track, 'releases': [{'status': self.status}]}]}
         if path.endswith('/details'):
             return {'defaultLanguage': 'de-DE'}
         if path.endswith('/listings'):
@@ -76,8 +77,16 @@ class ListingTest(unittest.TestCase):
         self.assertEqual(sum('uploadType=media' in path for _, path in store.calls), 24)
         self.assertFalse(any(method != 'GET' and '/tracks' in path for method, path in store.calls))
 
+    def test_internal_testers_can_have_an_older_build(self):
+        for name in ('internal', 'wear:internal'):
+            store = Store('completed', track=name)
+            stage(store, self.assets, True)
+            self.assertIn('changesNotSentForReview=true', store.calls[-1][1])
+            self.assertFalse(any(method != 'GET' and '/tracks' in path for method, path in store.calls))
+
     def test_abort(self):
-        for store in [Store('completed'), Store('inProgress'), Store(existing=True)]:
+        for store in [Store('completed', track='production'), Store('completed', track='beta'),
+                      Store('completed', track='wear:production'), Store('inProgress'), Store(existing=True)]:
             with self.assertRaises(RuntimeError):
                 stage(store, self.assets, True)
             self.assertEqual(store.calls[-1], ('DELETE', '/temp'))
